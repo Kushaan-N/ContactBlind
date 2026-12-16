@@ -1,0 +1,9 @@
+[project]
+name = "contactblind"
+version = "0.0.1"
+description = "Contact-Blind Evaluation: when world models rank robot policies wrong"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
