@@ -28,7 +28,10 @@ def scripted_actions(sim, flat_state, n_noise_seed=0):
     """Closed-loop P-controller once, to obtain a fixed action sequence that makes contact."""
     rng = np.random.default_rng(n_noise_seed)
     sim.reset_to(flat_state)
-    name = sim.objects_of_interest()[0]
+    # Objects of interest can be regions (for example a drawer region). Use the first one
+    # that is a tracked body, else the first tracked body in the scene.
+    tracked = sim.object_names()
+    name = next((n for n in sim.objects_of_interest() if n in tracked), tracked[0])
     actions = []
     phases = [("above", 60, -1.0), ("down", 40, -1.0), ("close", 20, 1.0), ("lift", 40, 1.0)]
     for phase, n, grip in phases:
@@ -88,7 +91,8 @@ def main():
             fresh = LiberoSim(task)
             c = rollout(fresh, s0, actions)
             n_contacts = len(fresh.contacts())
-            obj = fresh.objects_of_interest()[0]
+            tracked = fresh.object_names()
+            obj = next((n for n in fresh.objects_of_interest() if n in tracked), tracked[0])
             lifted = float(fresh.object_pose(obj)[0][2])
             fresh.close()
             same_env = bool(np.array_equal(a, b))
