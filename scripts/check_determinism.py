@@ -71,8 +71,13 @@ def main():
     ap.add_argument("--tasks", type=int, nargs="+", default=[8, 5, 0, 2])
     ap.add_argument("--n-init", type=int, default=3)
     ap.add_argument("--out-dir", default="results/phase1/determinism")
+    ap.add_argument("--save-actions", default=None, help="write the generated action sequences to this npz")
+    ap.add_argument("--load-actions", default=None, help="replay action sequences from this npz instead of generating")
     args = ap.parse_args()
-    config = {"tasks": args.tasks, "n_init": args.n_init, "script": "scripts/check_determinism.py"}
+    config = {"tasks": args.tasks, "n_init": args.n_init, "script": "scripts/check_determinism.py",
+              "load_actions": args.load_actions}
+    loaded = dict(np.load(args.load_actions)) if args.load_actions else None
+    saved = {}
     config_hash = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()[:12]
     commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     import mujoco
@@ -85,7 +90,12 @@ def main():
         sim = LiberoSim(task)
         for k in range(args.n_init):
             s0 = inits[k]
-            actions = scripted_actions(sim, s0, n_noise_seed=1000 * task + k)
+            key = f"t{task}_i{k}"
+            if loaded is not None:
+                actions = loaded[key]
+            else:
+                actions = scripted_actions(sim, s0, n_noise_seed=1000 * task + k)
+            saved[key] = actions
             a = rollout(sim, s0, actions)
             b = rollout(sim, s0, actions)
             fresh = LiberoSim(task)
@@ -132,6 +142,9 @@ def main():
         "rows": rows,
     }
     os.makedirs(args.out_dir, exist_ok=True)
+    if args.save_actions:
+        assert not os.path.exists(args.save_actions), f"refusing to overwrite {args.save_actions}"
+        np.savez(args.save_actions, **saved)
     job = os.environ.get("SLURM_JOB_ID", "local")
     path = os.path.join(args.out_dir, f"{job}_{out['host']}.json")
     assert not os.path.exists(path), f"refusing to overwrite {path}"
