@@ -1,0 +1,17 @@
+# Simulator environment (Python 3.8). MuJoCo is pinned below 3.4: LIBERO init states
+# settle differently from 3.4.0 on (LIBERO issue 141). Versions follow the openpi LIBERO lock.
+robosuite==1.4.1
+mujoco==3.2.3
+numpy==1.22.4
+bddl==1.0.1
+gym==0.25.2
+easydict
+h5py
+pyyaml
+cloudpickle
+future
+matplotlib
+opencv-python-headless
+imageio[ffmpeg]
+pytest
+torch==2.4.1
