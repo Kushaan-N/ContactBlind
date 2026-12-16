@@ -15,6 +15,7 @@ import numpy as np
 from src.envs.failure_labels import Trace
 
 GRIP_OPEN, GRIP_CLOSE = -1.0, 1.0
+SETTLE_STEPS = 10
 
 
 @dataclass
@@ -114,13 +115,17 @@ def pick_place_phases(obj: str, goal: str, grasp_offset, place_offset, hover=0.1
     def goal_pos(sim, ctx):
         return sim.object_pose(goal)[0]
 
+    # The end effector holds the object at offset `go` from the object's center, so placing
+    # the object at the goal means sending the end effector to goal + go (planar part).
+    # LIBERO init states are not settled (objects drop a few cm), hence the settle phase.
     return [
+        Phase("settle", None, GRIP_OPEN, SETTLE_STEPS, min_steps=SETTLE_STEPS),
         Phase("approach", lambda s, c: obj_pos(s, c) + go + up, GRIP_OPEN, 120),
         Phase("descend", lambda s, c: obj_pos(s, c) + go, GRIP_OPEN, 80),
         Phase("grasp", None, GRIP_CLOSE, close_steps, min_steps=close_steps),
         Phase("lift", lambda s, c: s.eef_pos() + up, GRIP_CLOSE, 80),
-        Phase("transport", lambda s, c: goal_pos(s, c) + po - go * [1, 1, 0] + up, GRIP_CLOSE, 150),
-        Phase("lower", lambda s, c: goal_pos(s, c) + po - go * [1, 1, 0], GRIP_CLOSE, 80),
+        Phase("transport", lambda s, c: goal_pos(s, c) + po + go * [1, 1, 0] + up, GRIP_CLOSE, 150),
+        Phase("lower", lambda s, c: goal_pos(s, c) + po + go * [1, 1, 0], GRIP_CLOSE, 80),
         Phase("release", None, GRIP_OPEN, open_steps, min_steps=open_steps),
         Phase("retreat", lambda s, c: s.eef_pos() + up, GRIP_OPEN, 60),
     ]
