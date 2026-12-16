@@ -26,11 +26,14 @@ def main():
     ap.add_argument("--goal", default="plate_1")
     ap.add_argument("--radii", type=float, nargs="+", default=[0.0, 0.03, 0.045, 0.06, 0.075])
     ap.add_argument("--zs", type=float, nargs="+", default=[0.0, 0.02, 0.04])
-    ap.add_argument("--init", type=int, default=0)
+    ap.add_argument("--inits", type=int, nargs="+", default=[0])
+    ap.add_argument("--dirs", nargs="+", default=["+x", "-x", "+y", "-y"])
+    ap.add_argument("--place-z", type=float, default=0.03)
     args = ap.parse_args()
 
     sim = LiberoSim(args.task)
-    s0 = init_states(args.task)[args.init]
+    all_inits = init_states(args.task)
+    s0 = all_inits[args.inits[0]]
     sim.reset_to(s0)
     print("language:", sim.language)
     print("objects:", sim.object_names())
@@ -43,17 +46,18 @@ def main():
 
     rows = []
     dirs = {"+x": (1, 0), "-x": (-1, 0), "+y": (0, 1), "-y": (0, -1)}
-    combos = [("c", (0, 0), 0.0)] + [(d, v, r) for (d, v), r in itertools.product(dirs.items(), args.radii) if r > 0]
-    for (dname, vec, r), z in itertools.product(combos, args.zs):
+    combos = [(d, dirs[d], r) for d, r in itertools.product(args.dirs, args.radii)]
+    for init, (dname, vec, r), z in itertools.product(args.inits, combos, args.zs):
+        s0 = all_inits[init]
         off = np.array([vec[0] * r, vec[1] * r, z])
-        phases = pick_place_phases(args.obj, args.goal, off, place_offset=[0, 0, z + 0.03])
+        phases = pick_place_phases(args.obj, args.goal, off, place_offset=[0, 0, z + args.place_z])
         actions, rec, bounds = run_oracle(sim, s0, phases, args.obj)
         tr = rec.trace(success=sim.success(), in_goal_final=sim.success())
-        h = tr.obj_pos[:, 2] - tr.obj_pos[0, 2]
+        h = tr.obj_pos[:, 2] - tr.obj_pos[bounds["settle"][1] - 1, 2]  # relative to settled height
         lo, hi = bounds["lift"]
         goal_xy = sim.object_pose(args.goal)[0][:2]
         row = {
-            "dir": dname, "r": r, "z": z, "n_steps": int(len(actions)),
+            "init": init, "dir": dname, "r": r, "z": z, "n_steps": int(len(actions)),
             "lift_height_end_of_lift": float(h[hi - 1]),
             "max_height": float(h.max()),
             "finger_contact_frac_carry": float(tr.finger_contact[lo:bounds["lower"][1]].mean()),
