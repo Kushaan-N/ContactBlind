@@ -1,0 +1,7 @@
+numpy
+scipy
+pandas
+pytest
+pyyaml
+scikit-learn
+matplotlib
